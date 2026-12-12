@@ -3,6 +3,7 @@
 mod config;
 mod install;
 mod patch_index;
+mod updater;
 mod win;
 
 use config::{CLIENT_BUILD, CLIENT_ZIP, CLIENT_ZIP_SIZE, Config, INSTALL_MARKER};
@@ -242,10 +243,33 @@ async fn play(app: AppHandle) -> Result<PlayResult, String> {
 fn open_install_dir(state: State<'_, AppState>) -> Result<(), String> {
     let dir = state.config.lock().unwrap().install_dir.clone();
     let target = if dir.exists() { dir } else { dir.parent().map(Path::to_path_buf).unwrap_or(dir) };
-    std::process::Command::new("explorer.exe").arg(&target).spawn().map(|_| ()).map_err(|e| e.to_string())
+    updater::open_url(&target.to_string_lossy())
+}
+
+#[tauri::command]
+async fn check_update() -> Result<updater::UpdateInfo, String> {
+    updater::check().await
+}
+
+/// Télécharge et installe la dernière version, puis ferme le launcher (la nouvelle version démarre).
+#[tauri::command]
+async fn apply_update(app: AppHandle) -> Result<(), String> {
+    if app.state::<AppState>().busy.load(Ordering::SeqCst) {
+        return Err("Attendez la fin de l'installation du client avant de mettre le launcher à jour.".into());
+    }
+    let emitter = app.clone();
+    let progress = move |p: updater::UpdateProgress| {
+        let _ = emitter.emit("update-progress", p);
+    };
+    match updater::apply(&progress).await? {
+        updater::Applied::Restart => app.exit(0),
+        updater::Applied::OpenedPage => {}
+    }
+    Ok(())
 }
 
 fn main() {
+    updater::cleanup();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -266,7 +290,9 @@ fn main() {
             install,
             cancel_install,
             play,
-            open_install_dir
+            open_install_dir,
+            check_update,
+            apply_update
         ])
         .run(tauri::generate_context!())
         .expect("erreur au démarrage du launcher");

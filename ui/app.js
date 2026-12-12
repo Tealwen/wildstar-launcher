@@ -295,4 +295,47 @@ $("btn-save").addEventListener("click", async () => {
   requestAnimationFrame(frame);
 })();
 
+/* ---------- mise à jour du launcher ---------- */
+let updateInfo = null;
+
+async function checkUpdate(manual) {
+  try {
+    updateInfo = await invoke("check_update");
+    $("f-version").textContent = updateInfo.current;
+    if (updateInfo.available) {
+      $("update-text").textContent = `Launcher ${updateInfo.latest} disponible (vous avez ${updateInfo.current})`;
+      $("btn-update").textContent = updateInfo.automatic ? "Mettre à jour" : "Télécharger";
+      $("update-bar").hidden = false;
+    } else if (manual) {
+      toast(`Le launcher est à jour (${updateInfo.current}).`, "ok", 3000);
+    }
+  } catch (e) {
+    if (manual) toast("Recherche de mise à jour impossible : " + e, "bad", 8000);
+  }
+}
+
+listen("update-progress", ({ payload: p }) => {
+  $("update-progress").hidden = false;
+  $("update-fill").style.width = (p.total ? (p.done / p.total) * 100 : 0) + "%";
+  $("update-text").textContent = `Téléchargement de la version ${updateInfo ? updateInfo.latest : ""}… ${gb(p.done).replace(" Go", "")} / ${gb(p.total)}`;
+});
+
+$("btn-update").addEventListener("click", async () => {
+  if (busy) { toast("Attendez la fin de l'installation du client avant de mettre le launcher à jour.", "warn"); return; }
+  $("btn-update").disabled = true;
+  try {
+    await invoke("apply_update");
+    // Sans mise à jour automatique, la page de la Release s'est ouverte et le launcher reste ouvert.
+    $("update-bar").hidden = true;
+  } catch (e) {
+    toast(String(e), "bad", 12000);
+    $("update-progress").hidden = true;
+  } finally {
+    $("btn-update").disabled = false;
+  }
+});
+$("btn-update-later").addEventListener("click", () => { $("update-bar").hidden = true; });
+$("btn-check-update").addEventListener("click", () => checkUpdate(true));
+
 refresh().catch((e) => toast(String(e), "bad", 12000));
+checkUpdate(false);

@@ -18,6 +18,23 @@ Launcher en Rust ([Tauri 2](https://tauri.app)) pour jouer à WildStar sur le se
 
 Un client déjà installé (par exemple `C:\Program Files (x86)\NCSOFT\WildStar`) est détecté et utilisé tel quel.
 
+**Débit** : Internet Archive accorde une rafale rapide (15 à 30 Mo/s pendant les premiers ~100 Mo), puis limite le
+débit de l'adresse IP à quelques Mo/s, quel que soit le nombre de connexions. Le téléchargement complet peut donc
+prendre plusieurs heures ; il peut être interrompu et repris à tout moment.
+
+## Mise à jour du launcher
+
+Au démarrage, le launcher consulte la dernière Release de ce dépôt. Si elle est plus récente, un bandeau propose
+la mise à jour (aussi : Réglages → Rechercher une mise à jour). Chaque fichier téléchargé est vérifié avec
+l'empreinte SHA-256 que GitHub publie.
+
+| Installation | Mise à jour |
+|---|---|
+| Windows, exécutable portable | remplacé sur place puis relancé |
+| Windows, installeur NSIS ou MSI | l'installeur de la nouvelle version est lancé |
+| Linux, AppImage | remplacé sur place puis relancé |
+| Linux deb/rpm, macOS | la page de la Release s'ouvre |
+
 ## Télécharger
 
 Les versions compilées sont dans les [Releases](https://github.com/Tealwen/wildstar-launcher/releases), et pour
@@ -54,6 +71,7 @@ Pousser un tag `vX.Y.Z` lance le workflow et publie une Release avec les paquets
 | `src/main.rs` | Commandes Tauri (état, réglages, installation, annulation, lancement) |
 | `src/install.rs` | Téléchargement parallèle avec reprise et SHA-1, extraction du zip |
 | `src/patch_index.rs` | Lecture de `Patch.index` (KCAP/AIDX) et remise des dates |
+| `src/updater.rs` | Mise à jour du launcher depuis les Releases GitHub |
 | `src/win.rs` | Lancement du jeu (`CreateProcessW`, ou Wine hors Windows) et espace disque libre |
 | `src/config.rs` | Réglages (`config.json` dans le dossier de configuration de l'application) et constantes du client |
 | `ui/` | Interface |

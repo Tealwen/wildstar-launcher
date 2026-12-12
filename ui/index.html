@@ -26,6 +26,14 @@
     </div>
   </header>
 
+  <div class="update-bar" id="update-bar" hidden>
+    <span class="update-dot"></span>
+    <span id="update-text">Nouvelle version disponible</span>
+    <div class="update-progress" id="update-progress" hidden><div id="update-fill"></div></div>
+    <button id="btn-update" class="btn-small primary">Mettre à jour</button>
+    <button id="btn-update-later" class="win-btn" title="Plus tard"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+  </div>
+
   <main class="hero">
     <div class="logo">
       <div class="logo-word" data-text="WILDSTAR">WILDSTAR</div>
@@ -116,6 +124,14 @@
     <div class="field">
       <span>Ligne de commande du jeu</span>
       <code class="cmdline" id="f-cmdline"></code>
+    </div>
+
+    <div class="field">
+      <span>Launcher</span>
+      <div class="row version-row">
+        <span>Version <b id="f-version">—</b></span>
+        <button id="btn-check-update" class="btn-small">Rechercher une mise à jour</button>
+      </div>
     </div>
 
     <div class="drawer-actions">

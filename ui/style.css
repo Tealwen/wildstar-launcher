@@ -272,3 +272,21 @@ input:focus { border-color: var(--holo); box-shadow: 0 0 0 3px rgba(46, 224, 255
 
 @media (max-height: 640px) { .hero { padding-top: 24px; gap: 24px; } .logo-word { font-size: 84px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- mise à jour du launcher ---------- */
+.update-bar {
+  position: fixed; z-index: 7; top: 54px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px;
+  background: linear-gradient(180deg, rgba(20, 52, 96, .96), rgba(8, 20, 44, .96));
+  border: 1px solid var(--sun-2); border-radius: 999px; font-size: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .5), 0 0 22px rgba(255, 160, 40, .25);
+  animation: toast-in .3s ease-out both;
+}
+.update-bar[hidden] { display: none; }
+.update-bar .btn-small { height: 32px; padding: 0 14px; border-radius: 999px; }
+.update-bar .win-btn { width: 32px; height: 32px; border-radius: 50%; }
+.update-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sun-1); box-shadow: 0 0 10px var(--sun-2); animation: pulse 1.4s ease-in-out infinite; }
+.update-progress { width: 140px; height: 8px; border-radius: 4px; background: rgba(0,0,0,.5); overflow: hidden; }
+.update-progress[hidden] { display: none; }
+.update-progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--sun-1), var(--sun-3)); transition: width .15s linear; }
+.version-row { align-items: center; justify-content: space-between; font-size: 15px; }

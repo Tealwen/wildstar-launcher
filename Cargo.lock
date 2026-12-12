@@ -4325,7 +4325,7 @@ dependencies = [
 
 [[package]]
 name = "wildstar-launcher"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "futures-util",
  "hex",
@@ -4333,6 +4333,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
