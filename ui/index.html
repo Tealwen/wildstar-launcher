@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>WildStar Launcher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="stars"></canvas>
+  <div class="nebula"></div>
+  <div class="planet"><div class="planet-ring"></div></div>
+  <div class="moon moon-a"></div>
+  <div class="moon moon-b"></div>
+
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <img src="icon.png" alt="" class="brand-icon" data-tauri-drag-region>
+      <span data-tauri-drag-region>WILDSTAR <em data-tauri-drag-region>Launcher</em></span>
+    </div>
+    <div class="win-buttons">
+      <button id="btn-settings" class="win-btn" title="Réglages">
+        <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 4.9-1.9 1.1.2 2.2-2.1 1.2-1.8-1.3-2 .8L12.6 22h-2.4l-.5-2.6-2-.8-1.8 1.3-2.1-1.2.2-2.2-1.9-1.1v-2.4l1.9-1.1-.2-2.2 2.1-1.2 1.8 1.3 2-.8.5-2.6h2.4l.5 2.6 2 .8 1.8-1.3 2.1 1.2-.2 2.2 1.9 1.1Z"/></svg>
+      </button>
+      <button id="btn-min" class="win-btn" title="Réduire"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+      <button id="btn-close" class="win-btn close" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+    </div>
+  </header>
+
+  <main class="hero">
+    <div class="logo">
+      <div class="logo-word" data-text="WILDSTAR">WILDSTAR</div>
+      <div class="logo-sub"><span class="chip">Bezgelor</span> Retour sur Nexus · client build <b id="build">16042</b></div>
+    </div>
+
+    <section class="cards">
+      <article class="card">
+        <div class="card-label">Serveur</div>
+        <div class="card-value" id="card-server">—</div>
+        <div class="card-foot">Royaume <span id="card-realm">9</span></div>
+      </article>
+      <article class="card">
+        <div class="card-label">Langue du jeu</div>
+        <div class="card-value" id="card-lang">—</div>
+        <div class="card-foot">Modifiable dans les réglages</div>
+      </article>
+      <article class="card wide">
+        <div class="card-label">Client</div>
+        <div class="card-value" id="card-status">—</div>
+        <div class="card-foot path" id="card-path">—</div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-info">
+      <div class="status-line">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Chargement…</span>
+      </div>
+      <div class="bar" id="bar"><div class="bar-fill" id="bar-fill"></div><div class="bar-glow" id="bar-glow"></div></div>
+      <div class="stats">
+        <span id="stat-amount"></span>
+        <span id="stat-rate"></span>
+        <span id="stat-eta"></span>
+      </div>
+    </div>
+    <div class="dock-actions">
+      <button id="btn-cancel" class="btn-ghost" hidden>Annuler</button>
+      <button id="btn-main" class="btn-play" disabled><span id="btn-main-label">…</span></button>
+    </div>
+  </footer>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Réglages</h2>
+      <button id="btn-drawer-close" class="win-btn" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+    </div>
+
+    <label class="field">
+      <span>Dossier du client</span>
+      <div class="row">
+        <input id="f-dir" type="text" spellcheck="false">
+        <button id="btn-browse" class="btn-small">Parcourir</button>
+      </div>
+      <small>Le dossier qui contient <code>Client64</code> et <code>Patch</code>. Évitez Program Files : le launcher doit pouvoir y remettre les dates des fichiers.</small>
+    </label>
+
+    <label class="field">
+      <span>Serveur</span>
+      <input id="f-server" type="text" spellcheck="false">
+    </label>
+
+    <div class="field-row">
+      <label class="field">
+        <span>Langue</span>
+        <div class="segmented" id="f-lang">
+          <button data-lang="fr">FR</button><button data-lang="en">EN</button><button data-lang="de">DE</button>
+        </div>
+      </label>
+      <label class="field">
+        <span>Datacenter du royaume</span>
+        <input id="f-realm" type="number" min="0" max="999">
+      </label>
+    </div>
+
+    <label class="field">
+      <span>Connexions simultanées</span>
+      <input id="f-conn" type="number" min="1" max="16">
+      <small>Le zip est téléchargé en plusieurs morceaux à la fois (1 à 16). Internet Archive limite le débit de chaque connexion : 8 est un bon réglage.</small>
+    </label>
+
+    <label class="toggle"><input id="f-delete" type="checkbox"><i></i><span>Supprimer le zip (17 Go) après l'extraction</span></label>
+    <label class="toggle"><input id="f-close" type="checkbox"><i></i><span>Fermer le launcher quand le jeu démarre</span></label>
+
+    <div class="field">
+      <span>Ligne de commande du jeu</span>
+      <code class="cmdline" id="f-cmdline"></code>
+    </div>
+
+    <div class="drawer-actions">
+      <button id="btn-open-dir" class="btn-ghost">Ouvrir le dossier</button>
+      <button id="btn-save" class="btn-small primary">Enregistrer</button>
+    </div>
+  </aside>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

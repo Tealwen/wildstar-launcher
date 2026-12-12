@@ -1,0 +1,29 @@
+[package]
+name = "wildstar-launcher"
+version = "0.2.0"
+description = "Launcher WildStar pour Bezgelor"
+edition = "2024"
+
+[dependencies]
+futures-util = "0.3.34"
+hex = "0.4.3"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "stream", "http2", "system-proxy"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+tauri = "2"
+tauri-plugin-dialog = "2"
+tokio = { version = "1.54.2", features = ["fs", "io-util", "time", "sync", "rt"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate", "deflate64", "bzip2", "lzma", "zstd"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_System_Threading", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security"] }
+
+[build-dependencies]
+tauri-build = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

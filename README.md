@@ -1,0 +1,66 @@
+# WildStar Launcher (Bezgelor)
+
+[![Build](https://github.com/Tealwen/wildstar-launcher/actions/workflows/build.yml/badge.svg)](https://github.com/Tealwen/wildstar-launcher/actions/workflows/build.yml)
+
+Launcher en Rust ([Tauri 2](https://tauri.app)) pour jouer à WildStar sur le serveur d'émulation
+[Bezgelor](https://bezgelor.com). Projet de fan, non officiel, sans lien avec NCSOFT ni Carbine Studios.
+
+1. **Télécharge** le client WildStar build 16042 (`WildStar-16042.zip`, 17,0 Go) depuis Internet Archive
+   (`https://archive.org/download/wildstar_client/WildStar-16042.zip`), en plusieurs connexions simultanées
+   (8 par défaut, réglable de 1 à 16). Le zip est découpé en morceaux de 32 Mio ; l'avancement de chaque morceau
+   est enregistré, donc un téléchargement interrompu reprend où il s'est arrêté. Le SHA-1 publié par Internet
+   Archive est contrôlé à la fin.
+2. **Extrait** le zip dans le dossier choisi (CRC de chaque fichier contrôlé), puis supprime le zip si l'option est cochée.
+3. **Remet les dates** des fichiers de `Patch` à celles que liste `Patch\Patch.index` (sinon le jeu ouvre l'ancien
+   patcher NCSOFT). Seuls les fichiers dont la taille et le SHA-1 correspondent sont touchés.
+4. **Lance** `Client64\WildStar64.exe` avec `CreateProcess` et la ligne de commande
+   `/auth <serveur> /authNc <serveur> /lang <fr|en|de> /patcher <serveur> /SettingsKey WildStar /realmDataCenterId <n>`.
+
+Un client déjà installé (par exemple `C:\Program Files (x86)\NCSOFT\WildStar`) est détecté et utilisé tel quel.
+
+## Télécharger
+
+Les versions compilées sont dans les [Releases](https://github.com/Tealwen/wildstar-launcher/releases), et pour
+chaque commit dans les artefacts de l'onglet [Actions](https://github.com/Tealwen/wildstar-launcher/actions) :
+
+| Plateforme | Fichiers |
+|---|---|
+| Windows x64 | installeur NSIS (`.exe`), MSI, exécutable portable |
+| Linux x64 | `.deb`, `.rpm`, `.AppImage` |
+| macOS (Apple Silicon et Intel) | `.dmg` |
+
+WildStar est un jeu Windows. Sous Linux et macOS, le launcher télécharge et prépare le client normalement, puis lance
+le jeu avec Wine (`wine` dans le PATH, ou le chemin donné par la variable d'environnement `WINE`). **Ce mode est
+expérimental et n'a pas été essayé.** Les builds macOS ne sont pas signés : clic droit → Ouvrir au premier lancement.
+
+## Compiler
+
+Prérequis : Rust 1.85+ (édition 2024). Windows : WebView2 (fourni avec Windows 10/11). Linux : `libwebkit2gtk-4.1-dev`,
+`libgtk-3-dev`, `libssl-dev` (voir le workflow). Pas de Node.js pour compiler : l'interface est en HTML/CSS/JS dans `ui/`.
+
+```powershell
+cargo build --release          # target\release\wildstar-launcher.exe (portable)
+cargo test                     # tests hors réseau
+cargo test -- --ignored        # + tests réels : téléchargement/reprise, Patch.index du client NCSOFT installé
+npx @tauri-apps/cli@2 build    # installeurs de la plateforme courante (demande Node.js)
+```
+
+Pousser un tag `vX.Y.Z` lance le workflow et publie une Release avec les paquets des trois plateformes.
+
+## Organisation
+
+| Fichier | Rôle |
+|---|---|
+| `src/main.rs` | Commandes Tauri (état, réglages, installation, annulation, lancement) |
+| `src/install.rs` | Téléchargement parallèle avec reprise et SHA-1, extraction du zip |
+| `src/patch_index.rs` | Lecture de `Patch.index` (KCAP/AIDX) et remise des dates |
+| `src/win.rs` | Lancement du jeu (`CreateProcessW`, ou Wine hors Windows) et espace disque libre |
+| `src/config.rs` | Réglages (`config.json` dans le dossier de configuration de l'application) et constantes du client |
+| `ui/` | Interface |
+| `.github/workflows/build.yml` | Build et paquets Windows, Linux, macOS ; Release sur tag |
+
+## Place disque
+
+Il faut environ 34 Go libres pendant l'installation (zip + client extrait), 17 Go ensuite si le zip est supprimé.
+Sous Windows, installez de préférence hors de `Program Files` : y remettre les dates des fichiers demande les droits
+administrateur.
