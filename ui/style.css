@@ -337,3 +337,23 @@ input:focus { border-color: var(--holo); box-shadow: 0 0 0 3px rgba(46, 224, 255
 .icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cf-more { align-self: center; }
 button:disabled { opacity: .55; cursor: default; }
+
+/* ---------- vérifier et réparer ---------- */
+.drawer.diag { width: 640px; gap: 14px; }
+.diag-summary { font-size: 16px; padding: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, .28); border-left: 3px solid var(--holo); }
+.diag-summary.ok { border-left-color: var(--ok); color: var(--ok); }
+.diag-summary.warn { border-left-color: var(--warn); color: var(--warn); }
+.diag-summary.fail { border-left-color: var(--bad); color: var(--bad); }
+.diag-list { display: flex; flex-direction: column; gap: 6px; }
+.diag-row { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .22); font-size: 13.5px; line-height: 1.4; }
+.diag-row b { color: var(--ink); font-weight: 600; }
+.diag-row > div > span { color: var(--ink-dim); overflow-wrap: anywhere; }
+.diag-row small { display: block; margin-top: 3px; font-size: 12.5px; }
+.diag-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #04121f; }
+.diag-row.ok .diag-icon { background: var(--ok); }
+.diag-row.info .diag-icon { background: var(--holo); }
+.diag-row.warn .diag-icon { background: var(--warn); }
+.diag-row.warn small { color: var(--warn); }
+.diag-row.fail .diag-icon { background: var(--bad); }
+.diag-row.fail small { color: var(--bad); }
+.diag-row.fail { border: 1px solid rgba(255, 84, 104, .35); }

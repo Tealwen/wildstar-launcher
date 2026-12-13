@@ -82,3 +82,47 @@ pub fn free_space(path: &Path) -> Option<u64> {
 pub fn free_space(_path: &Path) -> Option<u64> {
     None
 }
+
+/// Met `text` dans le presse-papiers (la copie du WebView n'écrit rien quand la fenêtre n'a pas le focus).
+#[cfg(windows)]
+pub fn copy_text(text: &str) -> Result<(), String> {
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+    use windows_sys::Win32::Foundation::GlobalFree;
+    use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
+
+    let w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let fail = || format!("Le presse-papiers est indisponible : {}", std::io::Error::last_os_error());
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err(fail());
+        }
+        let result = (|| {
+            EmptyClipboard();
+            let h = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2);
+            if h.is_null() {
+                return Err(fail());
+            }
+            let p = GlobalLock(h) as *mut u16;
+            if p.is_null() {
+                GlobalFree(h);
+                return Err(fail());
+            }
+            std::ptr::copy_nonoverlapping(w.as_ptr(), p, w.len());
+            GlobalUnlock(h);
+            // Le presse-papiers devient propriétaire de la mémoire seulement si l'appel réussit.
+            if SetClipboardData(CF_UNICODETEXT as u32, h).is_null() {
+                GlobalFree(h);
+                return Err(fail());
+            }
+            Ok(())
+        })();
+        CloseClipboard();
+        result
+    }
+}
+
+#[cfg(not(windows))]
+pub fn copy_text(_text: &str) -> Result<(), String> {
+    Err("copie gérée par la page".into())
+}

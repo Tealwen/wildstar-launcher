@@ -35,6 +35,18 @@ supprimé. Le changement s'applique dès l'enregistrement des réglages.
   SHA-1 sont contrôlés. Si l'auteur n'autorise pas le téléchargement par des applications tierces, le bouton « Page »
   ouvre sa fiche.
 
+**Vérifier et réparer** (Réglages > Dépannage), quand le jeu ne démarre pas, ouvre l'ancien patcher ou plante :
+
+- remet les dates des fichiers de `Patch`, `Client64` et `Client` d'après les listes du client (`Patch.index`,
+  `Client64.index`, `Client.index`), seulement pour les fichiers dont la taille et le SHA-1 correspondent ;
+- retire la marque « téléchargé depuis Internet » des `.exe` et `.dll` de `Client64` ;
+- vérifie et signale, sans rien changer : client complet (`ClientData.archive`, `version.txt` = 16042), ports du
+  serveur (6600, 23115, 24000), place libre, rapports du dossier `Errors`, plantages de WildStar dans le journal de
+  Windows, blocages de Windows Defender, accès contrôlé aux dossiers (protection contre les ransomwares) ;
+- « Copier le rapport » met le résultat en texte dans le presse-papiers, à coller sur Discord.
+
+Idée et liste des vérifications reprises du script `WildStar-Fix.ps1` d'un joueur de Bezgelor, réécrites en Rust.
+
 Un client déjà installé (par exemple `C:\Program Files (x86)\NCSOFT\WildStar`) est détecté et utilisé tel quel.
 
 **Sources** (`CLIENT_SOURCES` dans `src/config.rs`, essayées dans l'ordre) :
@@ -87,6 +99,10 @@ cargo test -- --ignored        # + tests réels : téléchargement/reprise, Patc
 npx @tauri-apps/cli@2 build    # installeurs de la plateforme courante (demande Node.js)
 ```
 
+Pour essayer le launcher sans toucher à ses vrais réglages, donnez-lui un autre fichier :
+`$env:WILDSTAR_LAUNCHER_CONFIG = "C:\essai\config.json"` (la variable `APPDATA` ne suffit pas, Tauri l'ignore).
+Les tests réels lisent le client indiqué par `WILDSTAR_DIR`.
+
 Pousser un tag `vX.Y.Z` lance le workflow et publie une Release avec les paquets des trois plateformes.
 
 ## Organisation
@@ -95,13 +111,14 @@ Pousser un tag `vX.Y.Z` lance le workflow et publie une Release avec les paquets
 |---|---|
 | `src/main.rs` | Commandes Tauri (état, réglages, installation, annulation, lancement) |
 | `src/install.rs` | Téléchargement parallèle avec reprise et SHA-1, extraction du zip |
-| `src/patch_index.rs` | Lecture de `Patch.index` (KCAP/AIDX) et remise des dates |
+| `src/patch_index.rs` | Lecture des listes du client (`Patch.index`, `Client64.index`, `Client.index` : KCAP/AIDX) et remise des dates |
+| `src/diagnose.rs` | « Vérifier et réparer » : dates, client complet, serveur, journaux et protections de Windows |
 | `src/updater.rs` | Mise à jour du launcher depuis les Releases GitHub |
 | `src/addons.rs` | Onglet Add-ons : liste, activation, suppression, installation (zip ou CurseForge via le relais) |
 | `src/fieldkit.rs` | Bezgelor Field Kit : installation et mise à jour avant chaque lancement |
-| `src/win.rs` | Lancement du jeu (`CreateProcessW`, ou Wine hors Windows) et espace disque libre |
+| `src/win.rs` | Lancement du jeu (`CreateProcessW`, ou Wine hors Windows), espace disque libre, presse-papiers |
 | `src/config.rs` | Réglages (`config.json` dans le dossier de configuration de l'application) et constantes du client |
-| `ui/` | Interface (`addons.js` : onglet Add-ons) |
+| `ui/` | Interface (`addons.js` : onglet Add-ons ; `diag.js` : Vérifier et réparer) |
 | `server/curseforge.php` | Relais CurseForge à déposer sur le serveur Phynaria (garde la clé de l'API) |
 | `.github/workflows/build.yml` | Build et paquets Windows, Linux, macOS ; Release sur tag |
 

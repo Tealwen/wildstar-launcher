@@ -18,7 +18,7 @@ tokio = { version = "1.54.2", features = ["fs", "io-util", "time", "sync", "rt"]
 zip = { version = "9.9.0", default-features = false, features = ["deflate", "deflate64", "bzip2", "lzma", "zstd"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101.0", features = ["Win32_System_Threading", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security"] }
+windows-sys = { version = "0.101.0", features = ["Win32_System_Threading", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
 
 [build-dependencies]
 tauri-build = "2"

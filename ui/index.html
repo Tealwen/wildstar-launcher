@@ -136,6 +136,14 @@
     </div>
 
     <div class="field">
+      <span>Dépannage</span>
+      <div class="row version-row">
+        <small>Le jeu ne démarre pas, ouvre l'ancien patcher ou plante ?</small>
+        <button id="btn-diag" class="btn-small">Vérifier et réparer</button>
+      </div>
+    </div>
+
+    <div class="field">
       <span>Launcher</span>
       <div class="row version-row">
         <span>Version <b id="f-version">—</b></span>
@@ -181,9 +189,24 @@
     </section>
   </aside>
 
+  <aside class="drawer diag" id="diag" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Vérifier et réparer</h2>
+      <button id="btn-diag-close" class="win-btn" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+    </div>
+    <small class="addons-hint">Remet les dates des fichiers du client (seulement quand leur contenu est intact) et retire le blocage « téléchargé depuis Internet » de Windows. Le reste est seulement vérifié.</small>
+    <div class="diag-summary" id="diag-summary"></div>
+    <div class="diag-list" id="diag-list"></div>
+    <div class="drawer-actions">
+      <button id="btn-diag-copy" class="btn-ghost" disabled>Copier le rapport</button>
+      <button id="btn-diag-run" class="btn-small primary">Relancer</button>
+    </div>
+  </aside>
+
   <div class="toasts" id="toasts"></div>
 
   <script src="app.js"></script>
   <script src="addons.js"></script>
+  <script src="diag.js"></script>
 </body>
 </html>

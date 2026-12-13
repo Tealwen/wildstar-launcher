@@ -2,6 +2,7 @@
 
 mod addons;
 mod config;
+mod diagnose;
 mod fieldkit;
 mod install;
 mod patch_index;
@@ -251,6 +252,23 @@ async fn play(app: AppHandle) -> Result<PlayResult, String> {
 }
 
 #[tauri::command]
+fn copy_text(text: String) -> Result<(), String> {
+    win::copy_text(&text)
+}
+
+/// « Vérifier et réparer » : dates des fichiers, client complet, serveur, blocages de Windows.
+#[tauri::command]
+async fn run_diagnosis(app: AppHandle) -> Result<diagnose::Diagnosis, String> {
+    let state = app.state::<AppState>();
+    if state.busy.load(Ordering::SeqCst) {
+        return Err("Attendez la fin de l'installation.".into());
+    }
+    let config = state.config.lock().unwrap().clone();
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || diagnose::run(&config, &version)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn open_install_dir(state: State<'_, AppState>) -> Result<(), String> {
     let dir = state.config.lock().unwrap().install_dir.clone();
     let target = if dir.exists() { dir } else { dir.parent().map(Path::to_path_buf).unwrap_or(dir) };
@@ -380,7 +398,11 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let config_path = app.path().app_config_dir()?.join("config.json");
+            // WILDSTAR_LAUNCHER_CONFIG : autre fichier de réglages, pour les essais (Tauri ignore la variable APPDATA).
+            let config_path = match std::env::var_os("WILDSTAR_LAUNCHER_CONFIG") {
+                Some(p) => std::path::PathBuf::from(p),
+                None => app.path().app_config_dir()?.join("config.json"),
+            };
             let config = Config::load(&config_path);
             app.manage(AppState {
                 config: Mutex::new(config),
@@ -398,6 +420,8 @@ fn main() {
             cancel_install,
             play,
             open_install_dir,
+            run_diagnosis,
+            copy_text,
             check_update,
             sync_field_kit,
             addons_list,
