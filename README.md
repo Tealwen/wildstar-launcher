@@ -16,6 +16,13 @@ Launcher en Rust ([Tauri 2](https://tauri.app)) pour jouer à WildStar sur le se
 4. **Lance** `Client64\WildStar64.exe` avec `CreateProcess` et la ligne de commande
    `/auth <serveur> /authNc <serveur> /lang <fr|en|de> /patcher <serveur> /SettingsKey WildStar /realmDataCenterId <n>`.
 
+**Bezgelor Field Kit** (option, activée par défaut) : l'add-on de Bezgelor pour signaler un problème depuis le jeu
+([présentation](https://bezgelor.com/help/field-kit)). Juste avant chaque lancement, le launcher télécharge
+`https://bezgelor.com/downloads/field-kit.zip` (~120 Ko) et, si la version a changé (SHA-256), le remet dans
+`%APPDATA%\NCSOFT\WildStar\Addons\BezgelorFieldKit`. Sans réseau, la version installée est gardée et le jeu démarre
+quand même. Désactivé, l'add-on est sorti du dossier `Addons` (déplacé dans `BezgelorFieldKit.disabled`), sans être
+supprimé. Le changement s'applique dès l'enregistrement des réglages.
+
 Un client déjà installé (par exemple `C:\Program Files (x86)\NCSOFT\WildStar`) est détecté et utilisé tel quel.
 
 **Sources** (`CLIENT_SOURCES` dans `src/config.rs`, essayées dans l'ordre) :

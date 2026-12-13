@@ -35,6 +35,8 @@ pub struct Config {
     pub close_on_launch: bool,
     /// Connexions simultanées pour le téléchargement (1 à 16).
     pub connections: u32,
+    /// Installer et tenir à jour le Bezgelor Field Kit (add-on du jeu).
+    pub field_kit: bool,
 }
 
 impl Default for Config {
@@ -47,6 +49,7 @@ impl Default for Config {
             delete_zip: true,
             close_on_launch: false,
             connections: 8,
+            field_kit: true,
         }
     }
 }

@@ -207,6 +207,7 @@ function draftConfig() {
     lang: draftLang,
     realm_data_center_id: Math.max(0, parseInt($("f-realm").value, 10) || 0),
     connections: Math.min(16, Math.max(1, parseInt($("f-conn").value, 10) || 8)),
+    field_kit: $("f-fieldkit").checked,
     delete_zip: $("f-delete").checked,
     close_on_launch: $("f-close").checked,
   };
@@ -227,6 +228,8 @@ function fillDrawer() {
   $("f-realm").value = c.realm_data_center_id;
   $("f-conn").value = c.connections;
   $("f-delete").checked = c.delete_zip;
+  $("f-fieldkit").checked = c.field_kit;
+  $("f-fieldkit-state").textContent = state.field_kit_installed ? "Installé." : "Non installé.";
   $("f-close").checked = c.close_on_launch;
   draftLang = c.lang;
   document.querySelectorAll("#f-lang button").forEach((b) => b.classList.toggle("on", b.dataset.lang === draftLang));
@@ -253,12 +256,23 @@ $("btn-open-dir").addEventListener("click", () => invoke("open_install_dir").cat
 
 $("btn-save").addEventListener("click", async () => {
   try {
+    const fieldKitChanged = draftConfig().field_kit !== state.config.field_kit;
     state = await invoke("save_config", { config: draftConfig() });
     $("drawer").classList.remove("dirty");
     render();
     fillDrawer();
     openDrawer(false);
     toast("Réglages enregistrés.", "ok", 2500);
+    if (fieldKitChanged) {
+      try {
+        const msg = await invoke("sync_field_kit");
+        if (msg) toast(msg, "ok", 4000);
+      } catch (e) {
+        toast(String(e), "bad", 8000);
+      }
+      state = await invoke("get_state");
+      fillDrawer();
+    }
   } catch (e) {
     toast(String(e), "bad", 8000);
   }

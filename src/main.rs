@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod config;
+mod fieldkit;
 mod install;
 mod patch_index;
 mod updater;
@@ -35,6 +36,8 @@ struct StateDto {
     free_bytes: Option<u64>,
     needed_bytes: u64,
     game_args: String,
+    /// Le Bezgelor Field Kit est dans le dossier Addons du jeu.
+    field_kit_installed: bool,
 }
 
 fn client_present(dir: &Path) -> bool {
@@ -69,6 +72,7 @@ fn snapshot(state: &AppState) -> StateDto {
     };
     StateDto {
         game_args: config.game_args(),
+        field_kit_installed: fieldkit::wildstar_settings_dir().is_some_and(|d| fieldkit::is_installed(&d)),
         free_bytes: win::free_space(dir),
         config,
         status,
@@ -230,6 +234,12 @@ async fn play(app: AppHandle) -> Result<PlayResult, String> {
     if !rep.fixed.is_empty() {
         notes.push(format!("{} date(s) de fichier remise(s) dans Patch.", rep.fixed.len()));
     }
+    // Le Field Kit ne bloque jamais le lancement : un problème devient une simple note.
+    match fieldkit::sync(config.field_kit).await {
+        Ok(Some(msg)) => notes.push(msg),
+        Ok(None) => {}
+        Err(e) => notes.push(e),
+    }
     win::launch_raw(&exe, &config.game_args())?;
     if config.close_on_launch {
         app.exit(0);
@@ -244,6 +254,13 @@ fn open_install_dir(state: State<'_, AppState>) -> Result<(), String> {
     let dir = state.config.lock().unwrap().install_dir.clone();
     let target = if dir.exists() { dir } else { dir.parent().map(Path::to_path_buf).unwrap_or(dir) };
     updater::open_url(&target.to_string_lossy())
+}
+
+/// Applique tout de suite le réglage du Field Kit (après l'enregistrement des réglages).
+#[tauri::command]
+async fn sync_field_kit(app: AppHandle) -> Result<Option<String>, String> {
+    let enabled = app.state::<AppState>().config.lock().unwrap().field_kit;
+    fieldkit::sync(enabled).await
 }
 
 #[tauri::command]
@@ -292,6 +309,7 @@ fn main() {
             play,
             open_install_dir,
             check_update,
+            sync_field_kit,
             apply_update
         ])
         .run(tauri::generate_context!())
