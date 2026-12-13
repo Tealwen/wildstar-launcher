@@ -5,7 +5,7 @@
 //! dans `<zip>.part.state` : une reprise repart de l'octet où chaque morceau s'était arrêté. Le SHA-1 publié
 //! par Internet Archive est contrôlé à la fin, avant de renommer le fichier en `<zip>`.
 
-use crate::config::{CLIENT_URL, CLIENT_ZIP_SHA1, CLIENT_ZIP_SIZE, INSTALL_MARKER};
+use crate::config::{CLIENT_SOURCES, CLIENT_ZIP_SHA1, CLIENT_ZIP_SIZE, INSTALL_MARKER};
 use futures_util::StreamExt;
 use serde::Serialize;
 use sha1::{Digest, Sha1};
@@ -170,16 +170,27 @@ struct Shared {
     fatal: Mutex<Option<String>>,
     last_error: Mutex<Option<(Instant, String)>>,
     alive: AtomicUsize,
+    /// Indice dans CLIENT_SOURCES de la source utilisée. Ne fait qu'avancer (vers la suivante en secours).
+    source: AtomicUsize,
 }
 
 impl Shared {
     fn stopped(&self) -> bool {
         self.cancel.load(Ordering::Relaxed) || self.fatal.lock().unwrap().is_some()
     }
+
+    /// Passe à la source suivante si `from` est toujours la source courante et qu'il en reste une.
+    fn fall_back(&self, from: usize) -> bool {
+        from + 1 < CLIENT_SOURCES.len()
+            && self.source.compare_exchange(from, from + 1, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+    }
 }
 
-/// Télécharge la suite du morceau `i`. Ok(()) aussi quand l'annulation l'interrompt.
-async fn fetch_chunk(sh: &Shared, i: usize) -> Result<(), String> {
+/// Échecs d'affilée sur une connexion avant de passer à la source suivante.
+const FAILURES_BEFORE_FALLBACK: u32 = 3;
+
+/// Télécharge la suite du morceau `i` depuis la source `src`. Ok(()) aussi quand l'annulation l'interrompt.
+async fn fetch_chunk(sh: &Shared, i: usize, src: usize) -> Result<(), String> {
     let start = i as u64 * CHUNK;
     let len = chunk_len(i);
     let mut have = sh.progress[i].load(Ordering::SeqCst);
@@ -188,7 +199,7 @@ async fn fetch_chunk(sh: &Shared, i: usize) -> Result<(), String> {
     }
     let resp = sh
         .client
-        .get(CLIENT_URL)
+        .get(CLIENT_SOURCES[src].1)
         .header(reqwest::header::RANGE, format!("bytes={}-{}", start + have, start + len - 1))
         .send()
         .await
@@ -240,12 +251,18 @@ async fn worker(sh: Arc<Shared>) {
             break;
         }
         let Some(i) = sh.queue.lock().unwrap().pop_front() else { break };
-        match fetch_chunk(&sh, i).await {
+        let src = sh.source.load(Ordering::SeqCst);
+        match fetch_chunk(&sh, i, src).await {
             Ok(()) => failures = 0,
             Err(e) => {
                 sh.queue.lock().unwrap().push_back(i);
                 failures += 1;
                 *sh.last_error.lock().unwrap() = Some((Instant::now(), e.clone()));
+                // La source ne répond plus : on passe à la suivante (aussi pour les autres connexions).
+                if failures >= FAILURES_BEFORE_FALLBACK && (sh.fall_back(src) || sh.source.load(Ordering::SeqCst) != src) {
+                    failures = 0;
+                    continue;
+                }
                 if failures > MAX_FAILURES {
                     sh.fatal.lock().unwrap().get_or_insert(format!(
                         "Le téléchargement échoue sans cesse ({e}). Relancez-le plus tard : il reprendra où il s'est arrêté."
@@ -319,6 +336,7 @@ pub async fn download(
         fatal: Mutex::new(None),
         last_error: Mutex::new(None),
         alive: AtomicUsize::new(workers),
+        source: AtomicUsize::new(0),
     });
     let handles: Vec<_> = (0..workers).map(|_| tauri::async_runtime::spawn(worker(sh.clone()))).collect();
 
@@ -331,7 +349,10 @@ pub async fn download(
             let recent_error = sh.last_error.lock().unwrap().as_ref().filter(|(t, _)| t.elapsed() < Duration::from_secs(8)).map(|(_, e)| e.clone());
             let message = match recent_error {
                 Some(e) => format!("Connexion perdue ({e}), nouvel essai…"),
-                None => format!("Téléchargement depuis Internet Archive ({workers} connexions)"),
+                None => format!(
+                    "Téléchargement depuis {} ({workers} connexions)",
+                    CLIENT_SOURCES[sh.source.load(Ordering::Relaxed)].0
+                ),
             };
             report(Progress { phase: "download", done, total: CLIENT_ZIP_SIZE, rate, message });
         }
@@ -505,5 +526,38 @@ mod extraction {
         assert_eq!(fs::read(dest.join("Client64").join("WildStar64.exe")).unwrap(), b"exe");
         assert!(dest.join(crate::config::INSTALL_MARKER).is_file());
         let _ = fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod full_install {
+    use super::*;
+
+    /// Réseau réel, 17 Go + 17 Go sur le disque : téléchargement complet, SHA-1, extraction, dates de Patch.
+    #[test]
+    #[ignore]
+    fn download_extract_repair() {
+        let dir = std::env::temp_dir().join("wildstar-launcher-fulltest");
+        let _ = fs::remove_dir_all(&dir);
+        let zip = dir.join(crate::config::CLIENT_ZIP);
+        let t0 = Instant::now();
+        let last = Mutex::new(Instant::now());
+        let report: Arc<dyn Fn(Progress) + Send + Sync> = Arc::new(move |p: Progress| {
+            let mut l = last.lock().unwrap();
+            if l.elapsed() > Duration::from_secs(15) {
+                *l = Instant::now();
+                println!("t={:>4}s {:<8} {:>6.0}/{:.0} Mo {:.0} Mo/s", t0.elapsed().as_secs(), p.phase, p.done as f64 / 1e6, p.total as f64 / 1e6, p.rate / 1e6);
+            }
+        });
+        let cancel = Arc::new(AtomicBool::new(false));
+        tauri::async_runtime::block_on(download(&zip, 8, cancel.clone(), report.clone())).unwrap();
+        println!("téléchargé et SHA-1 vérifié en {} s", t0.elapsed().as_secs());
+        extract(&zip, &dir, &cancel, &*report).unwrap();
+        println!("extrait en {} s", t0.elapsed().as_secs());
+        let rep = crate::patch_index::repair(&dir).unwrap();
+        println!("dates remises : {:?}, refusées : {:?}, différents : {:?}, illisible : {}", rep.fixed, rep.denied, rep.mismatched, rep.unreadable);
+        assert!(rep.denied.is_empty() && rep.mismatched.is_empty() && !rep.unreadable);
+        assert!(dir.join("Client64").join("WildStar64.exe").is_file());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

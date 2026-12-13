@@ -5,7 +5,13 @@ use std::path::{Path, PathBuf};
 
 /// Le client que le launcher installe : WildStar build 16042, archivé sur Internet Archive.
 pub const CLIENT_BUILD: &str = "16042";
-pub const CLIENT_URL: &str = "https://archive.org/download/wildstar_client/WildStar-16042.zip";
+/// Sources du zip, dans l'ordre d'essai : (nom affiché, URL). Toutes servent le même fichier ; le SHA-1 est
+/// contrôlé à la fin, quelle que soit la source. Internet Archive bride chaque adresse IP à quelques Mo/s
+/// après une rafale : il ne sert qu'en secours.
+pub const CLIENT_SOURCES: &[(&str, &str)] = &[
+    ("le serveur Phynaria", "https://launcher.phynaria.fr:8443/PhynariaLauncherV2/files/game/WildStar-16042.zip"),
+    ("Internet Archive", "https://archive.org/download/wildstar_client/WildStar-16042.zip"),
+];
 pub const CLIENT_ZIP: &str = "WildStar-16042.zip";
 /// Taille et SHA-1 publiés par Internet Archive (https://archive.org/metadata/wildstar_client).
 pub const CLIENT_ZIP_SIZE: u64 = 17_045_305_451;

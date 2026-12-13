@@ -109,7 +109,7 @@ function render() {
       break;
     default:
       setMain("Installer", true, true);
-      setStatus(`Le client WildStar ${state.build} (${gb(state.zip_total)}) sera téléchargé depuis Internet Archive puis extrait.` + freeNote, freeNote ? "bad" : "");
+      setStatus(`Le client WildStar ${state.build} (${gb(state.zip_total)}) sera téléchargé puis extrait.` + freeNote, freeNote ? "bad" : "");
       setBar(0, "");
       setStats(state.free_bytes != null ? `Espace libre : ${gb(state.free_bytes)} (il en faut ${gb(state.needed_bytes)})` : "");
   }

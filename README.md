@@ -5,9 +5,9 @@
 Launcher en Rust ([Tauri 2](https://tauri.app)) pour jouer à WildStar sur le serveur d'émulation
 [Bezgelor](https://bezgelor.com). Projet de fan, non officiel, sans lien avec NCSOFT ni Carbine Studios.
 
-1. **Télécharge** le client WildStar build 16042 (`WildStar-16042.zip`, 17,0 Go) depuis Internet Archive
-   (`https://archive.org/download/wildstar_client/WildStar-16042.zip`), en plusieurs connexions simultanées
-   (8 par défaut, réglable de 1 à 16). Le zip est découpé en morceaux de 32 Mio ; l'avancement de chaque morceau
+1. **Télécharge** le client WildStar build 16042 (`WildStar-16042.zip`, 17,0 Go), en plusieurs connexions
+   simultanées (8 par défaut, réglable de 1 à 16), depuis le miroir du serveur Phynaria, ou depuis Internet Archive
+   (`https://archive.org/download/wildstar_client/WildStar-16042.zip`) si le miroir ne répond pas. Le zip est découpé en morceaux de 32 Mio ; l'avancement de chaque morceau
    est enregistré, donc un téléchargement interrompu reprend où il s'est arrêté. Le SHA-1 publié par Internet
    Archive est contrôlé à la fin.
 2. **Extrait** le zip dans le dossier choisi (CRC de chaque fichier contrôlé), puis supprime le zip si l'option est cochée.
@@ -18,9 +18,15 @@ Launcher en Rust ([Tauri 2](https://tauri.app)) pour jouer à WildStar sur le se
 
 Un client déjà installé (par exemple `C:\Program Files (x86)\NCSOFT\WildStar`) est détecté et utilisé tel quel.
 
-**Débit** : Internet Archive accorde une rafale rapide (15 à 30 Mo/s pendant les premiers ~100 Mo), puis limite le
-débit de l'adresse IP à quelques Mo/s, quel que soit le nombre de connexions. Le téléchargement complet peut donc
-prendre plusieurs heures ; il peut être interrompu et repris à tout moment.
+**Sources** (`CLIENT_SOURCES` dans `src/config.rs`, essayées dans l'ordre) :
+
+| Source | Débit mesuré |
+|---|---|
+| Miroir Phynaria (`launcher.phynaria.fr:8443`) | ~117 Mo/s avec 8 connexions (17 Go en ~2 min 30) |
+| Internet Archive (secours) | 15 à 30 Mo/s pendant ~100 Mo, puis quelques Mo/s : l'adresse IP est bridée |
+
+Après 3 échecs d'affilée sur une connexion, le launcher passe à la source suivante. Le contrôle du SHA-1 à la fin
+garantit le fichier quelle que soit la source.
 
 ## Mise à jour du launcher
 
