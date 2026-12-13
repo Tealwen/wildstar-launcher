@@ -4,17 +4,17 @@
 //! charge tout seul les add-ons de ce dossier.
 //! - Activé : à chaque lancement du jeu, le zip publié par Bezgelor (~120 Ko) est téléchargé ; s'il diffère de la
 //!   version installée (SHA-256), l'add-on est remplacé. Sans réseau, la version installée est gardée.
-//! - Désactivé : l'add-on est sorti du dossier Addons (déplacé dans `BezgelorFieldKit.disabled`, à côté), sans
-//!   être supprimé, pour que le jeu ne le charge plus.
+//! - Désactivé : l'add-on est rangé dans `AddonsDisabled`, comme tout add-on désactivé depuis l'onglet Add-ons,
+//!   sans être supprimé ; le jeu ne le charge plus.
 
+use crate::addons;
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const FIELD_KIT_URL: &str = "https://bezgelor.com/downloads/field-kit.zip";
-const ADDON: &str = "BezgelorFieldKit";
+pub const ADDON: &str = "BezgelorFieldKit";
 /// Empreinte du zip installé, écrite dans le dossier de l'add-on.
 const STAMP: &str = ".wildstar-launcher-sha256";
 
@@ -28,11 +28,11 @@ pub fn wildstar_settings_dir() -> Option<PathBuf> {
 }
 
 fn addon_dir(settings: &Path) -> PathBuf {
-    settings.join("Addons").join(ADDON)
+    addons::enabled_root(settings).join(ADDON)
 }
 
 fn disabled_dir(settings: &Path) -> PathBuf {
-    settings.join(format!("{ADDON}.disabled"))
+    addons::disabled_root(settings).join(ADDON)
 }
 
 pub fn is_installed(settings: &Path) -> bool {
@@ -56,80 +56,34 @@ async fn fetch() -> Result<Vec<u8>, String> {
     Ok(r.bytes().await.map_err(|e| e.to_string())?.to_vec())
 }
 
-/// Extrait l'add-on du zip dans `dest` : le dossier qui contient `toc.xml` devient `dest`, quel que soit le
-/// niveau où il se trouve dans le zip (BezgelorFieldKit/, BezgelorFieldKit/BezgelorFieldKit/…).
-fn extract_addon(zip_bytes: &[u8], dest: &Path) -> Result<(), String> {
-    let mut a = zip::ZipArchive::new(Cursor::new(zip_bytes)).map_err(|e| format!("Zip du Field Kit illisible : {e}"))?;
-    let mut root: Option<PathBuf> = None;
-    for i in 0..a.len() {
-        let e = a.by_index_raw(i).map_err(|e| e.to_string())?;
-        if let Some(p) = e.enclosed_name()
-            && p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("toc.xml"))
-        {
-            let parent = p.parent().map(Path::to_path_buf).unwrap_or_default();
-            // Le toc.xml le moins profond est celui de l'add-on.
-            if root.as_ref().is_none_or(|r| parent.components().count() < r.components().count()) {
-                root = Some(parent);
-            }
-        }
-    }
-    let root = root.ok_or("Le zip du Field Kit ne contient pas de toc.xml.")?;
-    fs::create_dir_all(dest).map_err(|e| e.to_string())?;
-    for i in 0..a.len() {
-        let mut e = a.by_index(i).map_err(|e| e.to_string())?;
-        let Some(p) = e.enclosed_name() else { continue };
-        let Ok(rel) = p.strip_prefix(&root) else { continue };
-        if rel.as_os_str().is_empty() {
-            continue;
-        }
-        let out = dest.join(rel);
-        if e.is_dir() {
-            fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-        } else if e.is_file() {
-            if let Some(parent) = out.parent() {
-                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-            }
-            let mut buf = Vec::with_capacity(e.size() as usize);
-            e.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-            fs::write(&out, buf).map_err(|e| format!("Écriture de {} impossible : {e}", out.display()))?;
-        }
-    }
-    if !dest.join("toc.xml").is_file() {
-        return Err("Le Field Kit extrait n'a pas de toc.xml.".into());
-    }
-    Ok(())
-}
-
-/// Installe (ou remplace) l'add-on à partir du zip donné. Renvoie vrai si quelque chose a changé.
+/// Installe (ou remplace) l'add-on à partir du zip donné, toujours activé. Renvoie vrai si quelque chose a changé.
 fn install_from(settings: &Path, zip_bytes: &[u8]) -> Result<bool, String> {
     let sha = hex::encode(&Sha256::digest(zip_bytes)[..]);
-    let dir = addon_dir(settings);
-    if is_installed(settings) && fs::read_to_string(dir.join(STAMP)).is_ok_and(|s| s.trim() == sha) {
+    if is_installed(settings) && fs::read_to_string(addon_dir(settings).join(STAMP)).is_ok_and(|s| s.trim() == sha) {
         return Ok(false);
     }
-    let addons = settings.join("Addons");
-    let staging = addons.join(format!("{ADDON}.new"));
+    // Le dossier qui contient le toc.xml le moins profond est l'add-on, à quelque niveau qu'il soit dans le zip.
+    let roots = addons::addon_roots(zip_bytes, ADDON)?;
+    let root = roots.iter().find(|(_, n)| n.eq_ignore_ascii_case(ADDON)).or(roots.first()).unwrap().0.clone();
+    let staging = settings.join("AddonsDownload").join(ADDON);
     let _ = fs::remove_dir_all(&staging);
-    extract_addon(zip_bytes, &staging)?;
-    fs::write(staging.join(STAMP), &sha).map_err(|e| e.to_string())?;
-    // On remplace seulement l'add-on lui-même, une fois la nouvelle version prête.
-    if dir.exists() {
-        fs::remove_dir_all(&dir).map_err(|e| format!("Impossible de remplacer l'ancien Field Kit : {e}"))?;
+    addons::extract_tree(zip_bytes, &root, &staging)?;
+    if !staging.join("toc.xml").is_file() {
+        return Err("Le Field Kit extrait n'a pas de toc.xml.".into());
     }
-    fs::rename(&staging, &dir).map_err(|e| format!("Impossible d'installer le Field Kit : {e}"))?;
+    fs::write(staging.join(STAMP), &sha).map_err(|e| e.to_string())?;
     let _ = fs::remove_dir_all(disabled_dir(settings));
+    addons::replace_with(settings, ADDON, &staging)?;
+    let _ = fs::remove_dir_all(settings.join("AddonsDownload"));
     Ok(true)
 }
 
-/// Sort l'add-on du dossier Addons. Renvoie vrai s'il y était.
+/// Range l'add-on dans AddonsDisabled. Renvoie vrai s'il était actif.
 fn disable_in(settings: &Path) -> Result<bool, String> {
-    let dir = addon_dir(settings);
-    if !dir.exists() {
+    if !addon_dir(settings).exists() {
         return Ok(false);
     }
-    let parked = disabled_dir(settings);
-    let _ = fs::remove_dir_all(&parked);
-    fs::rename(&dir, &parked).map_err(|e| format!("Impossible de désactiver le Field Kit : {e}"))?;
+    addons::set_enabled_in(settings, ADDON, false)?;
     Ok(true)
 }
 
@@ -151,10 +105,8 @@ async fn sync_in(settings: &Path, enabled: bool) -> Result<Option<String>, Strin
         // Sans réseau, on garde la version installée ; sinon on remet celle qui avait été désactivée.
         Err(e) if was_installed => return Ok(Some(format!("Field Kit non mis à jour ({e}) : la version installée est gardée."))),
         Err(e) => {
-            let parked = disabled_dir(settings);
-            if parked.join("toc.xml").is_file() {
-                fs::create_dir_all(settings.join("Addons")).map_err(|e| e.to_string())?;
-                fs::rename(&parked, addon_dir(settings)).map_err(|e| e.to_string())?;
+            if disabled_dir(settings).join("toc.xml").is_file() {
+                addons::set_enabled_in(settings, ADDON, true)?;
                 return Ok(Some("Bezgelor Field Kit réactivé (version précédente, bezgelor.com injoignable).".into()));
             }
             return Err(format!("Le Field Kit n'a pas pu être téléchargé : {e}"));
@@ -186,36 +138,31 @@ mod tests {
         assert!(addon_dir(&s).join("FieldKit.lua").is_file());
         // Même version : rien à faire.
         assert_eq!(rt(sync_in(&s, true)).unwrap(), None);
-        // Désactivé : sorti de Addons, pas supprimé.
+        // Désactivé : rangé dans AddonsDisabled, pas supprimé.
         assert_eq!(rt(sync_in(&s, false)).unwrap().as_deref(), Some("Bezgelor Field Kit désactivé."));
         assert!(!addon_dir(&s).exists());
         assert!(disabled_dir(&s).join("toc.xml").is_file());
         assert_eq!(rt(sync_in(&s, false)).unwrap(), None);
-        // Réactivé : réinstallé, l'ancienne copie mise de côté disparaît.
+        // Réactivé : réinstallé, la copie désactivée disparaît.
         assert_eq!(rt(sync_in(&s, true)).unwrap().as_deref(), Some("Bezgelor Field Kit installé."));
         assert!(is_installed(&s) && !disabled_dir(&s).exists());
         let _ = fs::remove_dir_all(&s);
     }
 
     #[test]
-    #[cfg(windows)] // le zip de test est fait par PowerShell
     fn nested_folder_is_flattened() {
-        // Zip fait à la main : BezgelorFieldKit/BezgelorFieldKit/toc.xml.
+        use std::io::Write;
         let s = temp_settings("nested");
-        let src = s.join("src").join(ADDON).join(ADDON);
-        fs::create_dir_all(&src).unwrap();
-        fs::write(src.join("toc.xml"), "<Addon/>").unwrap();
-        fs::write(src.join("a.lua"), "x").unwrap();
-        let zip = s.join("k.zip");
-        let ok = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-Command", &format!("Compress-Archive -Path '{}' -DestinationPath '{}'", s.join("src").join(ADDON).display(), zip.display())])
-            .status()
-            .unwrap();
-        assert!(ok.success());
-        let changed = install_from(&s, &fs::read(&zip).unwrap()).unwrap();
-        assert!(changed);
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, body) in [("BezgelorFieldKit/BezgelorFieldKit/toc.xml", "<Addon/>"), ("BezgelorFieldKit/BezgelorFieldKit/a.lua", "x")] {
+            w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(body.as_bytes()).unwrap();
+        }
+        let zip = w.finish().unwrap().into_inner();
+        assert!(install_from(&s, &zip).unwrap());
         assert!(addon_dir(&s).join("toc.xml").is_file());
         assert!(addon_dir(&s).join("a.lua").is_file());
+        assert!(!install_from(&s, &zip).unwrap());
         let _ = fs::remove_dir_all(&s);
     }
 }

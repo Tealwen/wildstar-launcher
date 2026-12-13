@@ -20,8 +20,20 @@ Launcher en Rust ([Tauri 2](https://tauri.app)) pour jouer à WildStar sur le se
 ([présentation](https://bezgelor.com/help/field-kit)). Juste avant chaque lancement, le launcher télécharge
 `https://bezgelor.com/downloads/field-kit.zip` (~120 Ko) et, si la version a changé (SHA-256), le remet dans
 `%APPDATA%\NCSOFT\WildStar\Addons\BezgelorFieldKit`. Sans réseau, la version installée est gardée et le jeu démarre
-quand même. Désactivé, l'add-on est sorti du dossier `Addons` (déplacé dans `BezgelorFieldKit.disabled`), sans être
+quand même. Désactivé, l'add-on est sorti du dossier `Addons` (rangé dans `AddonsDisabled`, comme les autres add-ons désactivés), sans être
 supprimé. Le changement s'applique dès l'enregistrement des réglages.
+
+**Add-ons** (bouton « Add-ons » de la barre de titre), pour les add-ons du jeu dans `%APPDATA%\NCSOFT\WildStar\Addons` :
+
+- onglet **Installés** : chaque add-on (nom, auteur et description lus dans son `toc.xml`), avec un interrupteur pour
+  l'activer ou le désactiver (un add-on désactivé est rangé dans `AddonsDisabled`, ses réglages sont gardés), un bouton
+  pour le supprimer, « Installer un zip… » (un zip peut contenir plusieurs add-ons) et « Rechercher les mises à jour »
+  pour les add-ons venus de CurseForge ;
+- onglet **CurseForge** : recherche dans les add-ons WildStar de CurseForge et installation en un clic. Le catalogue
+  passe par un petit relais PHP sur le serveur Phynaria, qui garde la clé de l'API CurseForge
+  (voir [`server/README.md`](server/README.md)). Le zip est téléchargé sur le CDN de CurseForge, et sa taille et son
+  SHA-1 sont contrôlés. Si l'auteur n'autorise pas le téléchargement par des applications tierces, le bouton « Page »
+  ouvre sa fiche.
 
 Un client déjà installé (par exemple `C:\Program Files (x86)\NCSOFT\WildStar`) est détecté et utilisé tel quel.
 
@@ -85,9 +97,12 @@ Pousser un tag `vX.Y.Z` lance le workflow et publie une Release avec les paquets
 | `src/install.rs` | Téléchargement parallèle avec reprise et SHA-1, extraction du zip |
 | `src/patch_index.rs` | Lecture de `Patch.index` (KCAP/AIDX) et remise des dates |
 | `src/updater.rs` | Mise à jour du launcher depuis les Releases GitHub |
+| `src/addons.rs` | Onglet Add-ons : liste, activation, suppression, installation (zip ou CurseForge via le relais) |
+| `src/fieldkit.rs` | Bezgelor Field Kit : installation et mise à jour avant chaque lancement |
 | `src/win.rs` | Lancement du jeu (`CreateProcessW`, ou Wine hors Windows) et espace disque libre |
 | `src/config.rs` | Réglages (`config.json` dans le dossier de configuration de l'application) et constantes du client |
-| `ui/` | Interface |
+| `ui/` | Interface (`addons.js` : onglet Add-ons) |
+| `server/curseforge.php` | Relais CurseForge à déposer sur le serveur Phynaria (garde la clé de l'API) |
 | `.github/workflows/build.yml` | Build et paquets Windows, Linux, macOS ; Release sur tag |
 
 ## Place disque

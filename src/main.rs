@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod addons;
 mod config;
 mod fieldkit;
 mod install;
@@ -263,6 +264,95 @@ async fn sync_field_kit(app: AppHandle) -> Result<Option<String>, String> {
     fieldkit::sync(enabled).await
 }
 
+// ---------- onglet Add-ons ----------
+
+#[derive(Serialize)]
+struct AddonsDto {
+    /// Dossier Addons du jeu (affiché et ouvrable).
+    dir: Option<String>,
+    addons: Vec<addons::Addon>,
+}
+
+#[tauri::command]
+fn addons_list() -> AddonsDto {
+    match addons::settings_dir() {
+        Ok(s) => AddonsDto { dir: Some(addons::enabled_root(&s).display().to_string()), addons: addons::list_in(&s) },
+        Err(_) => AddonsDto { dir: None, addons: Vec::new() },
+    }
+}
+
+/// Active ou désactive un add-on. Pour le Field Kit, c'est son réglage qui change (sinon le lancement suivant
+/// le remettrait).
+#[tauri::command]
+async fn addons_set_enabled(app: AppHandle, folder: String, enabled: bool) -> Result<Option<String>, String> {
+    if folder.eq_ignore_ascii_case(fieldkit::ADDON) {
+        let state = app.state::<AppState>();
+        let mut config = state.config.lock().unwrap().clone();
+        config.field_kit = enabled;
+        config.save(&state.config_path)?;
+        *state.config.lock().unwrap() = config;
+        return fieldkit::sync(enabled).await;
+    }
+    addons::set_enabled_in(&addons::settings_dir()?, &folder, enabled)?;
+    Ok(None)
+}
+
+#[tauri::command]
+fn addons_remove(folder: String) -> Result<(), String> {
+    if folder.eq_ignore_ascii_case(fieldkit::ADDON) {
+        return Err("Le Field Kit se désactive dans les réglages, il ne se supprime pas d'ici.".into());
+    }
+    addons::remove_in(&addons::settings_dir()?, &folder)
+}
+
+/// Demande un zip au joueur et installe les add-ons qu'il contient. None si le joueur annule.
+#[tauri::command]
+async fn addons_install_zip(app: AppHandle) -> Result<Option<Vec<String>>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Add-on WildStar à installer")
+        .add_filter("Archive zip", &["zip"])
+        .pick_file(move |p| {
+            let _ = tx.send(p.and_then(|p| p.into_path().ok()));
+        });
+    let Some(path) = rx.await.ok().flatten() else { return Ok(None) };
+    tauri::async_runtime::spawn_blocking(move || addons::install_file(&path)).await.map_err(|e| e.to_string())?.map(Some)
+}
+
+#[tauri::command]
+async fn addons_search(q: String, index: u64) -> Result<addons::CfPage, String> {
+    addons::search(&q, index).await
+}
+
+#[tauri::command]
+async fn addons_install_curseforge(mod_id: u64) -> Result<Vec<String>, String> {
+    addons::install_curseforge(mod_id).await
+}
+
+/// Add-ons CurseForge installés qui ont une nouvelle version : [dossier, id, nom].
+#[tauri::command]
+async fn addons_updates() -> Result<Vec<(String, u64, String)>, String> {
+    addons::updates().await
+}
+
+#[tauri::command]
+fn addons_open_dir() -> Result<(), String> {
+    let dir = addons::enabled_root(&addons::settings_dir()?);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    updater::open_url(&dir.display().to_string())
+}
+
+#[tauri::command]
+fn open_link(url: String) -> Result<(), String> {
+    // Seulement les pages web (fiches CurseForge) : jamais un fichier ou un programme.
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Lien refusé.".into());
+    }
+    updater::open_url(&url)
+}
+
 #[tauri::command]
 async fn check_update() -> Result<updater::UpdateInfo, String> {
     updater::check().await
@@ -310,6 +400,15 @@ fn main() {
             open_install_dir,
             check_update,
             sync_field_kit,
+            addons_list,
+            addons_set_enabled,
+            addons_remove,
+            addons_install_zip,
+            addons_search,
+            addons_install_curseforge,
+            addons_updates,
+            addons_open_dir,
+            open_link,
             apply_update
         ])
         .run(tauri::generate_context!())

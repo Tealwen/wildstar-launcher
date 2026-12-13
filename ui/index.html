@@ -18,6 +18,10 @@
       <span data-tauri-drag-region>WILDSTAR <em data-tauri-drag-region>Launcher</em></span>
     </div>
     <div class="win-buttons">
+      <button id="btn-addons" class="win-btn wide" title="Add-ons">
+        <svg viewBox="0 0 24 24"><path d="M10 3.5a2 2 0 0 1 4 0V5h4a1 1 0 0 1 1 1v4h-1.5a2 2 0 0 0 0 4H19v4a1 1 0 0 1-1 1h-4v-1.5a2 2 0 0 0-4 0V19H6a1 1 0 0 1-1-1v-4h1.5a2 2 0 0 0 0-4H5V6a1 1 0 0 1 1-1h4Z"/></svg>
+        <span>Add-ons</span>
+      </button>
       <button id="btn-settings" class="win-btn" title="Réglages">
         <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 4.9-1.9 1.1.2 2.2-2.1 1.2-1.8-1.3-2 .8L12.6 22h-2.4l-.5-2.6-2-.8-1.8 1.3-2.1-1.2.2-2.2-1.9-1.1v-2.4l1.9-1.1-.2-2.2 2.1-1.2 1.8 1.3 2-.8.5-2.6h2.4l.5 2.6 2 .8 1.8-1.3 2.1 1.2-.2 2.2 1.9 1.1Z"/></svg>
       </button>
@@ -145,8 +149,41 @@
     </div>
   </aside>
 
+  <aside class="drawer addons" id="addons" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Add-ons</h2>
+      <button id="btn-addons-close" class="win-btn" title="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="installed" role="tab">Installés <b id="addons-count"></b></button>
+      <button class="tab" data-tab="catalog" role="tab">CurseForge</button>
+    </div>
+
+    <section class="tab-page" id="tab-installed">
+      <div class="addons-tools">
+        <button id="btn-addon-zip" class="btn-small primary">Installer un zip…</button>
+        <button id="btn-addon-updates" class="btn-small">Rechercher les mises à jour</button>
+        <button id="btn-addon-dir" class="btn-ghost">Ouvrir le dossier</button>
+      </div>
+      <small class="addons-hint">Le jeu lit les add-ons au démarrage : fermez-le avant d'en installer ou d'en désactiver. Un add-on désactivé est rangé dans <code>AddonsDisabled</code>, ses réglages sont gardés.</small>
+      <div class="addon-list" id="installed-list"></div>
+    </section>
+
+    <section class="tab-page" id="tab-catalog" hidden>
+      <form class="addons-search" id="cf-form">
+        <input id="cf-q" type="search" placeholder="Rechercher un add-on WildStar sur CurseForge" spellcheck="false" maxlength="80">
+        <button class="btn-small primary" type="submit">Rechercher</button>
+      </form>
+      <div class="addon-list" id="cf-list"></div>
+      <button id="cf-more" class="btn-ghost cf-more" hidden>Plus de résultats</button>
+      <small class="addons-hint">Catalogue CurseForge, servi par le serveur Phynaria. Certains auteurs n'autorisent le téléchargement que sur le site de CurseForge : le bouton « Page » l'ouvre.</small>
+    </section>
+  </aside>
+
   <div class="toasts" id="toasts"></div>
 
   <script src="app.js"></script>
+  <script src="addons.js"></script>
 </body>
 </html>

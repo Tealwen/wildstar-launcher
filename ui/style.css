@@ -240,7 +240,7 @@ code { font-family: "Cascadia Mono", Consolas, monospace; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; min-width: 0; }
-input[type=text], input[type=number] {
+input[type=text], input[type=number], input[type=search] {
   height: 40px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 15px; color: var(--ink);
   background: rgba(0, 0, 0, .35); border: 1px solid rgba(46, 224, 255, .3); outline: none;
 }
@@ -290,3 +290,50 @@ input:focus { border-color: var(--holo); box-shadow: 0 0 0 3px rgba(46, 224, 255
 .update-progress[hidden] { display: none; }
 .update-progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--sun-1), var(--sun-3)); transition: width .15s linear; }
 .version-row { align-items: center; justify-content: space-between; font-size: 15px; }
+
+/* ---------- add-ons ---------- */
+.win-btn.wide { display: flex; align-items: center; width: auto; padding: 0 12px 0 10px; gap: 7px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.drawer.addons { width: 720px; gap: 14px; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid rgba(46, 224, 255, .25); }
+.tab {
+  height: 38px; padding: 0 18px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--ink-dim); font-size: 15px; letter-spacing: .06em; text-transform: uppercase;
+}
+.tab b { color: var(--holo); font-weight: 700; margin-left: 4px; }
+.tab:hover { color: var(--ink); }
+.tab.on { color: var(--ink); border-bottom-color: var(--holo); }
+.tab-page[hidden] { display: none; }
+.tab-page { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.addons-tools, .addons-search { display: flex; gap: 10px; }
+.addons-search input { flex: 1; }
+.addons-hint { color: var(--ink-dim); font-size: 12.5px; line-height: 1.45; }
+.addons-hint code { color: var(--ink); }
+.addon-list { display: flex; flex-direction: column; gap: 8px; }
+.addon-empty { padding: 26px 10px; text-align: center; color: var(--ink-dim); font-size: 14px; border: 1px dashed rgba(46, 224, 255, .25); border-radius: 12px; }
+.addon {
+  display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center;
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(0, 0, 0, .28); border: 1px solid rgba(46, 224, 255, .16);
+}
+.addon.off { opacity: .55; }
+.addon-logo {
+  width: 44px; height: 44px; border-radius: 10px; object-fit: cover;
+  background: radial-gradient(circle at 35% 30%, rgba(95, 233, 255, .35), rgba(6, 20, 44, .9));
+  display: grid; place-items: center; color: var(--holo); font-weight: 700; font-size: 18px;
+}
+.addon-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.addon-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.addon-title b { font-size: 15.5px; color: var(--ink); }
+.addon-title span { font-size: 12.5px; color: var(--ink-dim); }
+.addon-desc { font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--holo-line); color: var(--holo); }
+.badge.sun { border-color: rgba(255, 178, 58, .6); color: var(--warn); }
+.badge.new { border-color: rgba(124, 255, 107, .6); color: var(--ok); }
+.addon-actions { display: flex; align-items: center; gap: 8px; }
+.addon-actions .btn-small, .addon-actions .btn-ghost { height: 34px; padding: 0 13px; font-size: 13.5px; }
+.addon-actions .toggle { gap: 0; }
+.icon-btn { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-dim); background: none; border: 1px solid transparent; }
+.icon-btn:hover { color: var(--bad); border-color: rgba(255, 84, 104, .5); background: rgba(255, 84, 104, .1); }
+.icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cf-more { align-self: center; }
+button:disabled { opacity: .55; cursor: default; }
